@@ -4,26 +4,22 @@ module Trailblazer
       module Feature # DISCUSS: this is Topology-specific and should probably reside there?
         # Uses {:inherit} feature.
         module Patch
-          def self.call(activity, path, block, patched_activity: Class.new(activity))
-            task_id, *path = path
+          def self.call(topology, *adds)
+            proc_for_topology =
+              if adds[0].is_a?(Array)
+                (id_for_topology, _tw_id), node, _ = adds[0]
 
-            patch =
-              if task_id
-                # segment_activity = Introspect.Nodes(activity, id: task_id).task
-                task_wrap_circuit_for_segment = activity.to_h[:circuit].to_h[:nodes][task_id].task # FIXME: use Introspect API.
-                segment_activity = task_wrap_circuit_for_segment.to_h[:nodes][:"task_wrap.call_task"].task # FIXME: use Introspect API.
-
-                patched_segment_activity = call(segment_activity, path, block)
-
-                # Replace the patched subprocess.
-                -> { step Subprocess(patched_segment_activity), inherit: true, replace: task_id, id: task_id }
-              else
-                block # apply the *actual* patch from the Subprocess() call.
+                -> { step Subprocess(node.task), id: id_for_topology, replace: id_for_topology, inherit: true }
+              else # in the deepest call this is the actual user Proc.
+                adds[0]
               end
 
-            patched_activity.class_exec(&patch)
-            patched_activity
+            new_topology = Class.new(topology) do
+              instance_exec(&proc_for_topology)
+            end
           end
+
+                # segment_activity = task_wrap_circuit_for_segment.to_h[:nodes][:"task_wrap.call_task"].task # FIXME: use Introspect API.
 
           # module DSL
           #   def patch(*path, &block)
