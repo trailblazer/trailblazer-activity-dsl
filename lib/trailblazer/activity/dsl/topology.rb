@@ -16,10 +16,11 @@ module Trailblazer
         extend DSL # {#forward_to_builder!}
         extend DSL::Step # #step
 
-        def self.to_h
+        def self.to_h # TODO: compute once.
           {
             circuit: config.circuit,
-            outputs: config.outputs # TODO: test me.
+            outputs: config.outputs, # TODO: test me.
+            nodes:   config.circuit.nodes, # Introspect API.
           }
         end
 # FIXME: test this behavior (Runtime module_.
@@ -33,9 +34,9 @@ module Trailblazer
 
 
         # FIXME: used for Introspect/Patch
-        def self.nodes
-          config[:circuit].nodes
-        end
+        # def self.nodes
+        #   config[:circuit].nodes
+        # end
         module Introspect
           # DISCUSS: not entirely sure this will be the public concept of diving into an Activity.
           def task
