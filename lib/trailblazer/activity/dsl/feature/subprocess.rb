@@ -31,7 +31,7 @@ module Trailblazer
           # with every iteration.
           def self.apply_patches(activity, patches)
             patches.inject(activity) do |activity, (path, patch)|
-              Patch.(activity, path, patch)
+              Patch.(activity, path, &patch)
             end
           end
         end
