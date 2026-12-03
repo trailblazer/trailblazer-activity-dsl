@@ -31,6 +31,20 @@ module Trailblazer
           config[:circuit].resolve(id, signal)
         end
 
+
+        # FIXME: used for Introspect/Patch
+        def self.nodes
+          config[:circuit].nodes
+        end
+        module Introspect
+          # DISCUSS: not entirely sure this will be the public concept of diving into an Activity.
+          def task
+            config.circuit
+          end
+        end
+
+        extend Introspect
+
         def self.inherited(subclass)
           super
 
