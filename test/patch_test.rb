@@ -64,8 +64,6 @@ class PatchTest < Minitest::Spec
       ], &my_block
     )
 
-    my_patched_activity = my_patched_activity.task # FIXME
-
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
     assert_run my_patched_activity, seq: [:a, :b, :d, :c], terminus: :success
   end
@@ -108,8 +106,6 @@ class PatchTest < Minitest::Spec
       ],
       &-> { step T.def_steps(:h).method(:h), id: :h }
     )
-
-    my_patched_activity = my_patched_activity.task # FIXME
 
     assert_run controller, terminus: :g_failure, seq: [:g], target_ctx: {seq: [], g: false}
     assert_run my_patched_activity, terminus: :success, seq: [:c, :g, :f, :h, :d], target_ctx: {seq: []}

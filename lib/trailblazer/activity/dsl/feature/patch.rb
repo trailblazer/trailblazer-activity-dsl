@@ -13,6 +13,7 @@ module Trailblazer
               adds: block,
               patch_strategy: Strategy
             )
+            .task # we're getting back a Node.
           end
 
           module Strategy
