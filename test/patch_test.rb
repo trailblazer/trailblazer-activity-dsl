@@ -29,29 +29,15 @@ class PatchTest < Minitest::Spec
       my_top_node,
       [[:after_a, :"task_wrap.call_task"], [:after_b, :"task_wrap.call_task"]], # path.
       adds: my_block,
-      processor_for_adds: Trailblazer::Activity::DSL::Feature::Patch,
+      patch_strategy: Trailblazer::Activity::DSL::Feature::Patch::Strategy,
     )
 
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
     assert_run my_patched_activity.task, seq: [:a, :b, :d, :c], terminus: :success
   end
 
-  it "we can dive into nested topologies and patch circuits, eg of task_wrap, too" do
-    my_distinguishing_adds_processor = ->(task, *adds) do
-      if task.is_a?(Class) && task < Trailblazer::Activity::DSL::Topology # FIXME: any other way to detect that?
-        id, node, action, target = adds[0]
-
-        if id.is_a?(Array)
-          Trailblazer::Activity::DSL::Feature::Patch.(task, *adds)
-        else
-          Class.new(task) do
-            step node_for_call_task: node, id: id, action => target # DISCUSS: we don't want Subprocess() here, which is what's done in DSL:::Patch.
-          end
-        end
-      else
-        Trailblazer::Circuit::Adds.(task, *adds)
-      end
-    end
+  it "Patch::Strategy::Deep: we can dive into nested topologies and patch circuits, eg of task_wrap, too" do
+    my_distinguishing_adds_processor = Trailblazer::Activity::DSL::Feature::Patch::Strategy::Deep
 
     my_top_node = Trailblazer::Circuit::Node[my_activity, Trailblazer::Circuit::Processor]
 
@@ -62,35 +48,27 @@ class PatchTest < Minitest::Spec
       [[:after_a, :"task_wrap.call_task"], [:after_b, :"task_wrap.call_task"], :c, :"task_wrap.call_task"],
       adds: [[:bla, Trailblazer::Circuit::Node[T.def_task(:x), Trailblazer::Circuit::Task::Adapter::LibInterface], :before, :invoke_provider]],
 
-      processor_for_adds: my_distinguishing_adds_processor
+      patch_strategy: my_distinguishing_adds_processor
     )
 
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
     assert_run my_patched_activity.task, seq: [:a, :b, :x, :c], terminus: :success
   end
 
-  it "Patch" do
-    my_nested_nested = Class.new(Trailblazer::Activity::Path) do
-      step :c
-      include T.def_steps(:c)
-    end
-
-    my_nested = Class.new(Trailblazer::Activity::Path) do
-      step :b
-      step Subprocess(my_nested_nested), id: :after_b
-      include T.def_steps(:b)
-    end
-
-    my_activity = Class.new(Trailblazer::Activity::Path) do
-      step :a
-      step Subprocess(my_nested), id: :after_a
-      include T.def_steps(:a)
-    end
-
-
+  it "DSL::Feature::Patch.call automatically expands the path, implementing the behavior we had in 2.1" do
     my_block = ->(*) { step T.def_steps(:d).method(:d), before: :c, id: :d }
 
-    my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(my_activity, [:after_a, :after_b], my_block)
+    my_top_node = Trailblazer::Circuit::Node[my_activity, Trailblazer::Circuit::Processor]
+
+    my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_top_node,
+      [
+        :after_a, # we add :"task_wrap.call_task"
+        :after_b  # we add :"task_wrap.call_task"
+      ], &my_block
+    )
+
+    my_patched_activity = my_patched_activity.task # FIXME
 
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
     assert_run my_patched_activity, seq: [:a, :b, :d, :c], terminus: :success
@@ -117,15 +95,30 @@ class PatchTest < Minitest::Spec
 
     my_controller = Class.new(Trailblazer::Activity::Railway) do
       step :c
-      step Subprocess(controller, patch: { [:advance] => -> { step T.def_steps(:h).method(:h), id: :h } }),
+      step Subprocess(controller
+        # , patch: { [:advance] => -> { step T.def_steps(:h).method(:h), id: :h } }
+        ),
         id: :controller,
         Output(:g_failure) => Terminus(:g_failure)
 
       include T.def_steps(:c)
     end
 
-    assert_run controller, terminus: controller.to_h[:outputs][:g_failure].signal, seq: [:g], target_ctx: {seq: [], g: false}
-    assert_run my_controller, terminus: my_controller.to_h[:outputs][:success].signal, seq: [:c, :g, :f, :h, :d], target_ctx: {seq: []}
-    assert_run my_controller, terminus: my_controller.to_h[:outputs][:g_failure].signal, seq: [:c, :g], target_ctx: {seq: [], g: false}
+    my_top_node = Trailblazer::Circuit::Node[my_controller, Trailblazer::Circuit::Processor]
+
+    my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_top_node,
+      [
+        :controller,
+        :advance
+      ],
+      &-> { step T.def_steps(:h).method(:h), id: :h }
+    )
+
+    my_patched_activity = my_patched_activity.task # FIXME
+
+    assert_run controller, terminus: :g_failure, seq: [:g], target_ctx: {seq: [], g: false}
+    assert_run my_patched_activity, terminus: :success, seq: [:c, :g, :f, :h, :d], target_ctx: {seq: []}
+    assert_run my_patched_activity, terminus: :g_failure, seq: [:c, :g], target_ctx: {seq: [], g: false}
   end
 end
