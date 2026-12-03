@@ -8,7 +8,7 @@ module Trailblazer
             expanded_path = path.collect { |id| [id, :"task_wrap.call_task"] }
 
             Circuit::Node::Patch.(
-              topology,
+              topology.to_node,
               expanded_path,
               adds: block,
               patch_strategy: Strategy

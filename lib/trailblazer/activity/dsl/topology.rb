@@ -34,16 +34,13 @@ module Trailblazer
 
 
         # FIXME: used for Introspect/Patch
-        # def self.nodes
-        #   config[:circuit].nodes
-        # end
         module Introspect
           # DISCUSS: not entirely sure this will be the public concept of diving into an Activity.
-          def task
-            config.circuit
+          # DISCUSS: and not sure if this must be stored somewhere as we don't really need a hardcoded node? not even in OP.
+          def to_node
+            Circuit::Node[self, Circuit::Processor]
           end
         end
-
         extend Introspect
 
         def self.inherited(subclass)

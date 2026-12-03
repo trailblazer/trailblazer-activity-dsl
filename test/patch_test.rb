@@ -39,11 +39,9 @@ class PatchTest < Minitest::Spec
   it "Patch::Strategy::Deep: we can dive into nested topologies and patch circuits, eg of task_wrap, too" do
     my_distinguishing_adds_processor = Trailblazer::Activity::DSL::Feature::Patch::Strategy::Deep
 
-    my_top_node = Trailblazer::Circuit::Node[my_activity, Trailblazer::Circuit::Processor]
-
     # my_patched_activity = Trailblazer::Circuit::Node::Patch.(my_top_node, [:after_a, :"task_wrap.call_task", :after_b, :"task_wrap.call_task"], block: my_block, adds: nil)
     my_patched_activity = Trailblazer::Circuit::Node::Patch.(
-      my_top_node,
+      my_activity.to_node,
 
       [[:after_a, :"task_wrap.call_task"], [:after_b, :"task_wrap.call_task"], :c, :"task_wrap.call_task"],
       adds: [[:bla, Trailblazer::Circuit::Node[T.def_task(:x), Trailblazer::Circuit::Task::Adapter::LibInterface], :before, :invoke_provider]],
@@ -58,10 +56,8 @@ class PatchTest < Minitest::Spec
   it "DSL::Feature::Patch.call automatically expands the path, implementing the behavior we had in 2.1" do
     my_block = ->(*) { step T.def_steps(:d).method(:d), before: :c, id: :d }
 
-    my_top_node = Trailblazer::Circuit::Node[my_activity, Trailblazer::Circuit::Processor]
-
     my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
-      my_top_node,
+      my_activity, # we can pass in the Topology, not a Node instance!
       [
         :after_a, # we add :"task_wrap.call_task"
         :after_b  # we add :"task_wrap.call_task"
@@ -93,7 +89,7 @@ class PatchTest < Minitest::Spec
       include T.def_steps(:d)
     end
 
-    my_controller = Class.new(Trailblazer::Activity::Railway) do
+    my_controller_topology = Class.new(Trailblazer::Activity::Railway) do
       step :c
       step Subprocess(controller
         # , patch: { [:advance] => -> { step T.def_steps(:h).method(:h), id: :h } }
@@ -104,10 +100,8 @@ class PatchTest < Minitest::Spec
       include T.def_steps(:c)
     end
 
-    my_top_node = Trailblazer::Circuit::Node[my_controller, Trailblazer::Circuit::Processor]
-
     my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
-      my_top_node,
+      my_controller_topology,
       [
         :controller,
         :advance

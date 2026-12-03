@@ -7,10 +7,10 @@ class IntrospectTest < Minitest::Spec
   end
 
   it "allows Circuit::Node::Introspect-ation" do
-    node = Trailblazer::Circuit::Node::Introspect.find_path(my_activity, [:"End.success"])
+    node = Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"End.success"])
     assert_equal node.task.nodes[:"task_wrap.call_task"].task, my_activity.to_h[:outputs][:success].signal
 
-    node = Trailblazer::Circuit::Node::Introspect.find_path(my_activity, [:"End.success", :"task_wrap.call_task"])
+    node = Trailblazer::Circuit::Node::Introspect.find_path(my_activity.to_node, [:"End.success", :"task_wrap.call_task"])
     assert_equal node.task, my_activity.to_h[:outputs][:success].signal
   end
 
@@ -22,7 +22,7 @@ class IntrospectTest < Minitest::Spec
       step Subprocess(my_activity), id: :b
     end
 
-    node = Trailblazer::Circuit::Node::Introspect.find_path(my_parent_activity, [:b, :"task_wrap.call_task", :"End.success", :"task_wrap.call_task"])
+    node = Trailblazer::Circuit::Node::Introspect.find_path(my_parent_activity.to_node, [:b, :"task_wrap.call_task", :"End.success", :"task_wrap.call_task"])
     assert_equal node.task, my_activity.to_h[:outputs][:success].signal
   end
 end
