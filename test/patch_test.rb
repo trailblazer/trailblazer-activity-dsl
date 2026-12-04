@@ -20,7 +20,7 @@ class PatchTest < Minitest::Spec
     end
   end
 
-  it "Circuit::Node::Patch using a [Activity, Activity] path and patching on the Topology level" do
+  it "{Circuit::Node::Patch.call} accepts our {:patch_strategy} and allows patching Topologys, only. that's why the path contains hops" do
     my_block = ->(*) { step T.def_steps(:d).method(:d), before: :c, id: :d }
 
     my_top_node = Trailblazer::Circuit::Node[my_activity, Trailblazer::Circuit::Processor]
@@ -36,7 +36,7 @@ class PatchTest < Minitest::Spec
     assert_run my_patched_activity.task, seq: [:a, :b, :d, :c], terminus: :success
   end
 
-  it "Patch::Strategy::Deep: we can dive into nested topologies and patch circuits, eg of task_wrap, too" do
+  it "{patch_strategy: Patch::Strategy::Deep} allows diving into nested topologies and patch circuits, eg of task_wrap, too" do
     my_distinguishing_adds_processor = Trailblazer::Activity::DSL::Feature::Patch::Strategy::Deep
 
     # my_patched_activity = Trailblazer::Circuit::Node::Patch.(my_top_node, [:after_a, :"task_wrap.call_task", :after_b, :"task_wrap.call_task"], block: my_block, adds: nil)
@@ -53,7 +53,7 @@ class PatchTest < Minitest::Spec
     assert_run my_patched_activity.task, seq: [:a, :b, :x, :c], terminus: :success
   end
 
-  it "DSL::Feature::Patch.call automatically expands the path, implementing the behavior we had in 2.1" do
+  it "{DSL::Feature::Patch.call} automatically expands the path, implementing the behavior we had in 2.1" do
     my_block = ->(*) { step T.def_steps(:d).method(:d), before: :c, id: :d }
 
     my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
