@@ -11,45 +11,25 @@ module Trailblazer
               topology.to_node,
               expanded_path,
               adds: block,
-              patch_strategy: Strategy
+              strategy: Strategy.new,
+              strategy_for_leaf: Strategy.new(block)
             )
             .task # we're getting back a Node.
           end
 
-          module Strategy
-            def self.call(topology, *adds)
-              proc_for_topology =
-                if adds[0].is_a?(Array)
-                  (id_for_topology, _tw_id), node, _ = adds[0]
+          class Strategy < Struct.new(:block)
+            REPLACE_STEP_BLOCK = ->(id, node) { step Subprocess(node.task), id: id, replace: id, inherit: true }
 
-                  -> { step Subprocess(node.task), id: id_for_topology, replace: id_for_topology, inherit: true }
-                else # in the deepest call this is the actual user Proc.
-                  adds[0]
-                end
-
-              new_topology = Class.new(topology) do
-                instance_exec(&proc_for_topology)
-              end
+            def initialize(block_for_topology = REPLACE_STEP_BLOCK)
+              super
             end
 
-            module Deep
-              # NOTE: WIP
-              # @experimental
-              def self.call(task, *adds)
-                if task.is_a?(Class) && task < DSL::Topology # FIXME: any other way to detect that?
-                  id, node, action, target = adds[0]
+            def call(original_topology, node_for_patched_child, hop_to_child)
+              id_for_patched_child, _ = hop_to_child
 
-                  if id.is_a?(Array)
-                    Strategy.(task, *adds)
-                  else
-                    Class.new(task) do
-                      step node_for_call_task: node, id: id, action => target # DISCUSS: we don't want Subprocess() here, which is what's done in DSL:::Patch.
-                    end
-                  end
-                else
-                  Circuit::Adds.(task, *adds)
-                end
-              end
+              new_topology = Class.new(original_topology)
+              new_topology.instance_exec(id_for_patched_child, node_for_patched_child, &block)
+              new_topology
             end
           end
 

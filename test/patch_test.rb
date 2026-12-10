@@ -23,30 +23,39 @@ class PatchTest < Minitest::Spec
   it "{Circuit::Node::Patch.call} accepts our {:patch_strategy} and allows patching Topologys, only. that's why the path contains hops" do
     my_block = ->(*) { step T.def_steps(:d).method(:d), before: :c, id: :d }
 
-    my_top_node = Trailblazer::Circuit::Node[my_activity, Trailblazer::Circuit::Processor]
-
     my_patched_activity = Trailblazer::Circuit::Node::Patch.(
-      my_top_node,
-      [[:after_a, :"task_wrap.call_task"], [:after_b, :"task_wrap.call_task"]], # path.
-      adds: my_block,
-      patch_strategy: Trailblazer::Activity::DSL::Feature::Patch::Strategy,
+      my_activity.to_node,
+      [
+        [:after_a, :"task_wrap.call_task"], [:after_b, :"task_wrap.call_task"]], # path.
+      adds: nil,
+      strategy: Trailblazer::Activity::DSL::Feature::Patch::Strategy.new,
+      strategy_for_leaf: Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(my_block)
     )
 
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
     assert_run my_patched_activity.task, seq: [:a, :b, :d, :c], terminus: :success
   end
 
-  it "{patch_strategy: Patch::Strategy::Deep} allows diving into nested topologies and patch circuits, eg of task_wrap, too" do
-    my_distinguishing_adds_processor = Trailblazer::Activity::DSL::Feature::Patch::Strategy::Deep
+  it "the {path} can be set up Option instances where we can configure each patch step individually" do
+    patch = Trailblazer::Circuit::Node::Patch
 
     # my_patched_activity = Trailblazer::Circuit::Node::Patch.(my_top_node, [:after_a, :"task_wrap.call_task", :after_b, :"task_wrap.call_task"], block: my_block, adds: nil)
+    adds = [[:bla, Trailblazer::Circuit::Node[T.def_task(:x), Trailblazer::Circuit::Task::Adapter::LibInterface], :before, :invoke_provider]]
+
+    my_strategy_to_replace_the_call_task = Trailblazer::Activity::DSL::Feature::Patch::Strategy.new(
+      ->(id, node) { step node_for_call_task: node, id: id, replace: id, inherit: true }
+    )
+
     my_patched_activity = Trailblazer::Circuit::Node::Patch.(
       my_activity.to_node,
 
-      [[:after_a, :"task_wrap.call_task"], [:after_b, :"task_wrap.call_task"], :c, :"task_wrap.call_task"],
-      adds: [[:bla, Trailblazer::Circuit::Node[T.def_task(:x), Trailblazer::Circuit::Task::Adapter::LibInterface], :before, :invoke_provider]],
-
-      patch_strategy: my_distinguishing_adds_processor
+      [
+        patch::Option[[:after_a, :"task_wrap.call_task"], Trailblazer::Activity::DSL::Feature::Patch::Strategy.new],
+        patch::Option[[:after_b, :"task_wrap.call_task"], Trailblazer::Activity::DSL::Feature::Patch::Strategy.new],
+        patch::Option[[:c, :"task_wrap.call_task"], my_strategy_to_replace_the_call_task],
+      ],
+      strategy_for_leaf: patch::Strategy::Leaf[adds], # Here, we want low-level ADDS as we're altering the {Step} pipe.
+      adds: nil
     )
 
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
@@ -104,7 +113,7 @@ class PatchTest < Minitest::Spec
         :controller,
         :advance
       ],
-      &-> { step T.def_steps(:h).method(:h), id: :h }
+      &->(*) { step T.def_steps(:h).method(:h), id: :h }
     )
 
     assert_run controller, terminus: :g_failure, seq: [:g], target_ctx: {seq: [], g: false}
