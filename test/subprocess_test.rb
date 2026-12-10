@@ -152,8 +152,8 @@ class SubprocessTest < Minitest::Spec
         step Subprocess(
             my_controller,
             patch: {
-              [:controller, :advance] => -> { step T.def_steps(:a).method(:a), before: :f },
-              [:controller] => -> { step T.def_steps(:x).method(:x), after: :advance },
+              [:controller, :advance] => ->(*) { step T.def_steps(:a).method(:a), before: :f },
+              [:controller] => ->(*) { step T.def_steps(:x).method(:x), after: :advance },
             }
           ), id: :my_controller
 

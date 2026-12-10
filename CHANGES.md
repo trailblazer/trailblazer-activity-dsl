@@ -1,4 +1,7 @@
-# 1.3.0
+
+# 3.0.0
+
+* The block passed to `Patch` now receives positional args, make it `->(*) { step ... }`
 
 Remove Context (aliasing etc, super unnecessary)
 
