@@ -23,10 +23,8 @@ module Trailblazer
             # E.g. [[:failure => A], [:success => :B], [:failure => C]] becomes
             #                       [[:success => :B], [:failure => C]]
             def normalize_output_tuples(ctx, flow_options, _, output_tuples:, **)
-              outputs_by_semantic = output_tuples.collect { |output, target| [output.semantic, [output, target]] }.to_h
-              output_tuples = outputs_by_semantic.collect { |_, (output, target)| [output, target] }.to_h
+              ctx = ctx.merge(output_tuples: output_tuples.to_h) # Thanks to Struct#eql? we don't have to key by semantic.
 
-              ctx = ctx.merge(output_tuples: output_tuples)
               return ctx, flow_options
             end
 
