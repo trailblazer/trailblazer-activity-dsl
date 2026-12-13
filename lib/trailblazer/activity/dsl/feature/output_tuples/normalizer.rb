@@ -11,18 +11,22 @@ module Trailblazer
               return ctx, flow_options, ctx.key?(:wirings) ? Right : Left
             end
 
-            def normalize_output_tuples(ctx, flow_options, _, **kws)
+            def dissect_output_tuples(ctx, flow_options, _, **)
               output_tuples = ctx.find_all { |k, v| k.is_a?(OutputTuples::Output) }
 
-              # key by semantic in the order they were added to filter out overridden default outputs:
-              #
-              # E.g. [[:failure => A], [:success => :B], [:failure => C]] becomes
-              #                       [[:success => :B], [:failure => C]]
+              ctx = ctx.merge(output_tuples: output_tuples)
+              return ctx, flow_options
+            end
+
+            # key by semantic in the order they were added to filter out overridden default outputs:
+            #
+            # E.g. [[:failure => A], [:success => :B], [:failure => C]] becomes
+            #                       [[:success => :B], [:failure => C]]
+            def normalize_output_tuples(ctx, flow_options, _, output_tuples:, **)
               outputs_by_semantic = output_tuples.collect { |output, target| [output.semantic, [output, target]] }.to_h
               output_tuples = outputs_by_semantic.collect { |_, (output, target)| [output, target] }.to_h
 
               ctx = ctx.merge(output_tuples: output_tuples)
-
               return ctx, flow_options
             end
 
@@ -77,15 +81,14 @@ module Trailblazer
               return ctx, flow_options
             end
 
-            circuit = Trailblazer::Circuit::Builder.Circuit(
+            Node = Trailblazer::Circuit.Builder(
               [:wirings_present?, method(:wirings_present?),
-                  connections: {Right => [nil, Right], Left => [:normalize_output_tuples, Left]}],
-              [:normalize_output_tuples, method(:normalize_output_tuples)],
+                  connections: {Right => [nil, Right], Left => [:dissect_output_tuples, Left]}],
+              [:dissect_output_tuples, method(:dissect_output_tuples)],
               [:register_additional_outputs, method(:register_additional_outputs)], # this is a feature in the feature and could be deactivated.
+              [:normalize_output_tuples, method(:normalize_output_tuples)],
               [:compile_wirings, method(:compile_wirings)],
             )
-
-            Node = Trailblazer::Circuit::Node[circuit, Circuit::Processor]
           end # Normalizer
         end
       end

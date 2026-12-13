@@ -71,7 +71,7 @@ class OutputTuplesTest < Minitest::Spec
     end
   end
 
-  it "three outputs, no third {:outputs} provided" do
+  it "with two pre-configured {:outputs}, it's possible to add a third by adding a CustomOutput" do
     my_exec_context = T.def_tasks(:a)
     my_finished = Trailblazer::Activity::Terminus::Success.new(semantic: :finished)
 
@@ -85,7 +85,7 @@ class OutputTuplesTest < Minitest::Spec
         Output(:success) => Track(:success),
         Output(:finished, signal: Object) => Track(:finished),
         outputs: {
-          success: Trailblazer::Activity::Output.new(Trailblazer::Activity::Right, :success), # we override this one.
+          success: Trailblazer::Activity::Output.new(Trailblazer::Activity::Right, :success),
           failure: Trailblazer::Activity::Output.new(Trailblazer::Activity::Left, :failure),
         }
     end
@@ -118,6 +118,27 @@ class OutputTuplesTest < Minitest::Spec
     assert_run my_topology.to_h[:circuit], seq: [:a], terminus: MyTest::MySuccess
     assert_run my_topology.to_h[:circuit], seq: [:a], terminus: MyFailure, target_ctx: {seq: [], a: Trailblazer::Activity::Left}
     assert_run my_topology.to_h[:circuit], seq: [:a], terminus: my_finished, target_ctx: {seq: [], a: Object}
+  end
+
+  it "two pre-configured {:outputs}, then one CustomOutput, then another Output re-wiring the CustomOutput" do
+    my_exec_context = T.def_tasks(:a)
+
+    my_topology = Class.new(MyTest.my_extended_topology) do
+      step **MyTest.options_for_mock_terminus
+      step **MyTest.options_for_mock_terminus(task: MyFailure, semantic: :failure)
+
+      step task: my_exec_context.method(:a),
+        outputs: {
+          success: Trailblazer::Activity::Output.new(Trailblazer::Activity::Right, :success),
+          failure: Trailblazer::Activity::Output.new(Trailblazer::Activity::Left, :failure),
+        },
+        Output(:success) => Track(:success), # this would usually be provided by the normalizer, eg. via Railway#step.
+        Output(:empty, signal: Object) => Track(:success), # this is what the Each() macro does.
+        Output(:empty) => Track(:failure)
+    end
+
+    assert_run my_topology, seq: [:a], terminus: MyTest::MySuccess
+    assert_run my_topology, seq: [:a], terminus: :failure, target_ctx: {seq: [], a: Object}
   end
 
   it "no {:outputs}" do
