@@ -445,6 +445,13 @@ class TopologyTest < Minitest::Spec
     assert_run my_topology, seq: [:a], terminus: "signal"
   end
 
+  it "Topology.to_node" do
+    my_topology = Class.new(Trailblazer::Activity::DSL::Topology) do
+    end
+
+    assert_equal my_topology.to_node, Trailblazer::Circuit::Node[my_topology, Trailblazer::Circuit::Processor, options: {}]
+  end
+
   it "empty builder is present with {:exec_context} set (because of {#inherited} hook)" do
     my_topology = Class.new(Trailblazer::Activity::DSL::Topology) do
       config.builder = Trailblazer::Activity::DSL::Builder.new(default_options: {step: {}})

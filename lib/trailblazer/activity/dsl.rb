@@ -127,5 +127,6 @@ require "trailblazer/activity/dsl/feature/extension/options"
   )
 
   topology.config.builder = builder
+  topology.config.options_for_node = {options: {patch_plan: Trailblazer::Activity::DSL::Feature::Patch::Plan.new}} # FIXME: introduce API for this.
   topology.include helpers
 end

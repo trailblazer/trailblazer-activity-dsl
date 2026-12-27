@@ -77,6 +77,141 @@ class PatchTest < Minitest::Spec
     assert_run my_patched_activity, seq: [:a, :b, :d, :c], terminus: :success
   end
 
+  it "two consecutive Patch.(), one level" do
+    my_activity = self.my_activity
+
+    my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity, # we can pass in the Topology, not a Node instance!
+      [:after_a]
+    ) { step T.def_steps(:d).method(:d), before: :b, id: :d }
+
+puts "second patch"
+    my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity, # we can pass in the Topology, not a Node instance!
+      [:after_a]
+    ) { step T.def_steps(:f).method(:f), before: :b, id: :f }
+
+
+    # my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
+    #   my_patched_activity, # we can pass in the Topology, not a Node instance!
+    #   [:after_a]
+    # ) { step T.def_steps(:e).method(:e), after: :b, id: :e }
+
+    assert_run my_activity, seq: [:a, :b, :c], terminus: :success
+    assert_run my_patched_activity,   seq: [:a, :d, :b, :c], terminus: :success
+    assert_run my_patched_activity_2, seq: [:a, :d, :f, :b, :c], terminus: :success
+  end
+
+  it "two consecutive Patch.()" do
+    my_activity = self.my_activity
+
+    pp my_activity.config.circuit
+    my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity, # we can pass in the Topology, not a Node instance!
+      [:after_a, :after_b]
+    ) { step T.def_steps(:d).method(:d), before: :c, id: :d }
+
+    my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity, # we can pass in the Topology, not a Node instance!
+      [:after_a, :after_b]
+    ) { step T.def_steps(:f).method(:f), before: :c, id: :f }
+
+
+    # my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
+    #   my_patched_activity, # we can pass in the Topology, not a Node instance!
+    #   [:after_a]
+    # ) { step T.def_steps(:e).method(:e), after: :b, id: :e }
+
+    assert_run my_activity, seq: [:a, :b, :c], terminus: :success
+    assert_run my_patched_activity,   seq: [:a, :b, :d, :c], terminus: :success
+    assert_run my_patched_activity_2, seq: [:a, :e, :b, :d, :c], terminus: :success
+  end
+
+  # ┌─#<Class:0x000078a83448aa08>────────────────────────────────────────────────────────────────┐
+  # │       Wrap/WrapUnitTest::HandleUnsafeProcess ▶ End.success ▶ End.failure                   │
+  # │                      task_wrap.call_task ──┘                                               │
+  # │                        block_activity ─┤                                                   │
+  # │                                 b ─┤   │     ▶ End.success ▶ End.failure                   │
+  # │          task_wrap.call_task ──┘   │   │                                                   │
+  # │                         b ─┤       │   │     ▶ End.success ▶ End.failure
+
+  let(:my_patch_plan_for_wrap) {
+    ->(*) { [Trailblazer::Circuit::Node::Patch::Option[:block_activity, Trailblazer::Circuit::Node::Patch::Strategy], [:block_activity]] }
+  }
+
+  it "DSL:::Patch compiles hops by querying topologys (or whatever has an options[:patch_plan]) on the way" do
+    my_block_activity = Class.new(Trailblazer::Activity::Path) do
+      step :b
+      include T.def_steps(:b)
+    end
+
+    my_wrap_node = Trailblazer::Circuit.Builder(
+      [:block_activity, my_block_activity, Trailblazer::Circuit::Processor],
+      [:translate_signal, T.def_task(:translate_signal)],
+      options: {patch_plan: my_patch_plan_for_wrap}
+    )
+
+    my_activity = Class.new(Trailblazer::Activity::Path) do
+      step :a
+      step node_for_call_task: my_wrap_node, id: :Wrap
+      include T.def_steps(:a)
+    end
+
+    patched_topology = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity,
+      [:Wrap], # => Wrap, task_wrap.call_task, block_activity
+    ) do |*|
+      step T.def_steps(:pre_check).method(:pre_check), before: :b
+    end
+
+    assert_run my_activity, seq: [:a, :b, :translate_signal], terminus: :success
+    assert_run patched_topology, seq: [:a, :pre_check, :b, :translate_signal], terminus: :success
+  end
+
+  it "two levels nesting of Wrap() is patchable" do
+    my_block_activity = Class.new(Trailblazer::Activity::Path) do
+      step :b
+      include T.def_steps(:b)
+    end
+
+    my_wrap_node = Trailblazer::Circuit.Builder(
+      [:block_activity, my_block_activity, Trailblazer::Circuit::Processor],
+      [:translate_signal, T.def_task(:translate_signal)],
+      options: {patch_plan: my_patch_plan_for_wrap}
+    )
+
+    my_block_activity = Class.new(Trailblazer::Activity::Path) do
+      step :c
+      include T.def_steps(:c)
+      step node_for_call_task: my_wrap_node, id: :inner_wrap # this is roughly {step Wrap()}.
+    end
+
+    my_wrap_node = Trailblazer::Circuit.Builder(
+      [:block_activity, node: my_block_activity.to_node],
+      [:translate_signal, T.def_task(:translate_signal)],
+      options: {patch_plan: my_patch_plan_for_wrap}
+    )
+
+    my_activity = Class.new(Trailblazer::Activity::Path) do
+      step :a
+      step node_for_call_task: my_wrap_node, id: :Wrap
+      include T.def_steps(:a)
+    end
+
+    patched_topology = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity,
+      [:Wrap, [], :inner_wrap], # => Wrap, task_wrap.call_task, block_activity
+    ) do |*|
+      step T.def_steps(:pre_check).method(:pre_check), before: :b
+    end
+
+    assert_run my_activity, seq: [:a, :c, :b, :translate_signal, :translate_signal], terminus: :success
+    assert_run patched_topology, seq: [:a, :c, :pre_check, :b, :translate_signal, :translate_signal], terminus: :success
+  end
+
+  it "mixing nodes with and without options[:patch_plan]" do
+
+  end
 
   it "retains wirings in patched activity" do
     advance = Class.new(Trailblazer::Activity::Railway) do

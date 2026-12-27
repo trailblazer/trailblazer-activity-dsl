@@ -18,10 +18,12 @@ module Trailblazer
               # end
 
               {
-                task:       activity,
+                # task:       activity,
+                node_for_call_task: activity.to_node,
+                id: activity, # FIXME
                 outputs:    outputs,
                 subprocess: true,
-                adapter:    Circuit::Processor,
+                # adapter:    Circuit::Processor,
                 **options
               }
             end
@@ -31,6 +33,7 @@ module Trailblazer
           # with every iteration.
           def self.apply_patches(activity, patches)
             patches.inject(activity) do |activity, (path, patch)|
+              puts "@@@@@! #{activity.inspect}"
               Patch.(activity, path, &patch)
             end
           end
