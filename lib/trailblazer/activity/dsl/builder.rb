@@ -64,7 +64,8 @@ module Trailblazer
 
         # @private
         def alter_sequence(sequence, normalizers, **options)
-          adds_for_sequence = Normalizer.(normalizers, :step,
+          adds_for_sequence = Normalizer.(
+            normalizers,
             **options,
             sequence: sequence # TODO: explicitely test that we pass {:sequence}.
           )
