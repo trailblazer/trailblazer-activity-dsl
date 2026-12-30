@@ -1,9 +1,8 @@
 require "trailblazer/activity"
-require "dry/configurable"
 # require "forwardable"
 
 module Trailblazer
-  class Activity # DISCUSS: the Activity class is defined in the activity gem and already got some {setting} directives.
+  class Activity
     module DSL
       def forward_to_builder!(normalizer_name, user_provider = nil, **options, &block) # FIXME: separate module!
         circuit, outputs, _sequence = config.builder.() { send(normalizer_name, user_provider, **options, &block) }

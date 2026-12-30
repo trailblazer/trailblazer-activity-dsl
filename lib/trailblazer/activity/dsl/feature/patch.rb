@@ -50,7 +50,7 @@ module Trailblazer
                 # raise hop.inspect
                 plan = hop
               end
-              puts "@@@@@ #{hop.inspect}"
+              # puts "@@@@@ #{hop.inspect}"
 
               node = Circuit::Node::Introspect.find_path(node, hop) if hop  # TODO: {find_path} could return same node when hop==nil?
 
@@ -70,21 +70,28 @@ module Trailblazer
               id_for_patched_child, _ = hop_to_child
 
               new_topology = Class.new(original_topology)
+
               new_topology.instance_exec(id_for_patched_child, node_for_patched_child, &block)
               new_topology
             end
 
-            # NOTE: why we need this? see note [12.12.].
+            def self.update_sequence_row(ctx, *args, sequence:, id:, node:, **options)
+              sequence_row = sequence.nodes[id]
+
+              sequence_row = Sequence::Row.new(sequence_row.to_h.merge(node: node))
+
+              return ctx.merge(sequence_row: sequence_row, adds_insertion_args: [:replace, id]), *args
+            end
+
+            NORMALIZER = Circuit::Builder.Circuit(
+              [:bla___FIXME, method(:update_sequence_row)],
+              # [:build_sequence_row, Normalizer.method(:build_sequence_row)],
+              [:compile_adds_for_sequence, Normalizer.method(:compile_adds_for_sequence)],
+            )
+
             # DISCUSS: we might rearrange how things like macros get patched by allowing the patch to re-run the macro.
-            PATCH_TOPOLOGY_CIRCUIT = ->(id, node) do # TODO: test me.
-              # puts "@@@@@ PATCHING #{id.inspect} #{node.task.nodes.values.first.task.config.circuit.nodes.keys}"
-              # The problem is, we cannot use
-              #   step node_for_call_task: node, id: id, replace: id, inherit: true
-              # because it will reset the :outputs, so we really brute-force the new circuit into the Topology.
-              config.circuit = Trailblazer::Circuit::Adds.(
-                config.circuit,
-                [id, node, :replace, id]
-              )
+            PATCH_TOPOLOGY_CIRCUIT = ->(id, node) do
+              step node: node, id: id, replace: id, normalizer: NORMALIZER
             end
           end
 

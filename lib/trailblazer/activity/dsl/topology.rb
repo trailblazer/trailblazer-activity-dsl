@@ -1,3 +1,5 @@
+require "dry/configurable"
+
 module Trailblazer
   class Activity # DISCUSS: the Activity class is defined in the activity gem and already got some {setting} directives.
     module DSL

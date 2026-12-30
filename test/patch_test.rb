@@ -85,46 +85,53 @@ class PatchTest < Minitest::Spec
       [:after_a]
     ) { step T.def_steps(:d).method(:d), before: :b, id: :d }
 
-puts "second patch"
     my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
-      my_activity, # we can pass in the Topology, not a Node instance!
+      my_patched_activity, # we can pass in the Topology, not a Node instance!
       [:after_a]
     ) { step T.def_steps(:f).method(:f), before: :b, id: :f }
-
-
-    # my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
-    #   my_patched_activity, # we can pass in the Topology, not a Node instance!
-    #   [:after_a]
-    # ) { step T.def_steps(:e).method(:e), after: :b, id: :e }
 
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
     assert_run my_patched_activity,   seq: [:a, :d, :b, :c], terminus: :success
     assert_run my_patched_activity_2, seq: [:a, :d, :f, :b, :c], terminus: :success
   end
 
-  it "two consecutive Patch.()" do
+  it "two consecutive Patch.(), both two level" do
     my_activity = self.my_activity
 
-    pp my_activity.config.circuit
     my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
       my_activity, # we can pass in the Topology, not a Node instance!
       [:after_a, :after_b]
     ) { step T.def_steps(:d).method(:d), before: :c, id: :d }
 
     my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
-      my_activity, # we can pass in the Topology, not a Node instance!
+      my_patched_activity, # we can pass in the Topology, not a Node instance!
       [:after_a, :after_b]
     ) { step T.def_steps(:f).method(:f), before: :c, id: :f }
 
+    assert_run my_activity, seq: [:a, :b, :c], terminus: :success
+    assert_run my_patched_activity,   seq: [:a, :b, :d, :c], terminus: :success
+    assert_run my_patched_activity_2, seq: [:a, :b, :d, :f, :c], terminus: :success
+  end
 
-    # my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
-    #   my_patched_activity, # we can pass in the Topology, not a Node instance!
-    #   [:after_a]
-    # ) { step T.def_steps(:e).method(:e), after: :b, id: :e }
+  it "two consecutive Patch.(), first two level, then one level" do
+    my_activity = self.my_activity
+
+    my_patched_activity = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity, # we can pass in the Topology, not a Node instance!
+      [:after_a, :after_b]
+    ) { step T.def_steps(:d).method(:d), before: :c, id: :d }
+
+    my_patched_activity_2 = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_patched_activity, # we can pass in the Topology, not a Node instance!
+      [:after_a]
+    ) {
+      step T.def_steps(:e).method(:e), after: :b, id: :e
+      # Trailblazer::Developer.puts(self)
+    }
 
     assert_run my_activity, seq: [:a, :b, :c], terminus: :success
     assert_run my_patched_activity,   seq: [:a, :b, :d, :c], terminus: :success
-    assert_run my_patched_activity_2, seq: [:a, :e, :b, :d, :c], terminus: :success
+    assert_run my_patched_activity_2, seq: [:a, :b, :e, :d, :c], terminus: :success
   end
 
   # ┌─#<Class:0x000078a83448aa08>────────────────────────────────────────────────────────────────┐
