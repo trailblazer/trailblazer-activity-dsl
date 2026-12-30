@@ -157,7 +157,7 @@ class SubprocessTest < Minitest::Spec
         include T.def_steps(:b)
       end
 
-      our_controller___________ = Class.new(Trailblazer::Activity::Path) do
+      our_controller = Class.new(Trailblazer::Activity::Path) do
         step :b
         step Subprocess(
             my_controller,
@@ -171,7 +171,7 @@ class SubprocessTest < Minitest::Spec
       end
 
       # We added {:a} and {:x}.
-      assert_run our_controller, seq: [:b, :c, :g, :a, :f, :x, :d], terminus: our_controller.to_h[:outputs][:success].signal
+      assert_run our_controller, seq: [:b, :c, :g, :a, :f, :x, :d], terminus: :success
     end
   end
 
