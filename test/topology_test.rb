@@ -445,6 +445,38 @@ class TopologyTest < Minitest::Spec
     assert_run my_topology, seq: [:a], terminus: "signal"
   end
 
+  # Technically speaking, this should also be tested in the {builder_test}.
+  it "accepts {:normalizer}" do
+    # Passing this code as :normalizer means this is the only code run to compute
+    # all attributes for the {:sequence_row}.
+    my_normalizer = Trailblazer::Circuit::Builder.Circuit(
+      [:bla, ->(ctx, *args, sequence:, **) do
+        a_row_options = sequence.nodes[:a].to_h
+
+        my_options = {
+          adds_insertion_args: [:before, :a],
+          sequence_row: Trailblazer::Activity::DSL::Sequence::Row[**a_row_options, data: {id: :c}],
+          id: :c,
+        }
+
+        return ctx.merge(**my_options), *args
+      end],
+      [:compile_adds_for_sequence, Trailblazer::Activity::DSL::Normalizer.method(:compile_adds_for_sequence)],
+    )
+
+    generic_options = {wirings: {Trailblazer::Activity::Output.new(Trailblazer::Activity::Right, :success) => Trailblazer::Activity::DSL::Sequence::Search::Forward.new(:success)}}
+
+    my_topology = Class.new(Trailblazer::Activity::DSL::Topology) do
+      self.config.builder = Trailblazer::Activity::DSL::Builder.new(**MyTest.my_options_for_builder)
+
+      step T.def_steps(:a).method(:a), **generic_options, id: :a
+      step T.def_steps(:b).method(:b), **generic_options, after: :a, id: :b
+      step :c, normalizer: my_normalizer # all options computed via our {:normalizer}.
+    end
+
+    assert_run my_topology, seq: [:a, :a, :b], terminus: Trailblazer::Activity::Right
+  end
+
   it "Topology.to_node" do
     my_topology = Class.new(Trailblazer::Activity::DSL::Topology) do
     end

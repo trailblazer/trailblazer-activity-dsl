@@ -34,7 +34,7 @@ module Trailblazer
         end
 
         # NOTE: we only update sequence here, compiling is the job of the caller.
-        def step!(type, first_arg = nil, normalizer: normalizers.fetch(type), **options, &block) # FIXME: test {:normalizer}
+        def step!(type, first_arg = nil, normalizer: normalizers.fetch(type), **options, &block)
           options = options.merge(block_arg: block) if block_given?
 
           options = options.merge(
