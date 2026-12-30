@@ -204,7 +204,7 @@ class PatchTest < Minitest::Spec
       step node_for_call_task: my_wrap_node, id: :Wrap
       include T.def_steps(:a)
     end
-
+# raise "remove [] or add it automatically"
     patched_topology = Trailblazer::Activity::DSL::Feature::Patch.(
       my_activity,
       [:Wrap, [], :inner_wrap], # => Wrap, task_wrap.call_task, block_activity
@@ -217,7 +217,32 @@ class PatchTest < Minitest::Spec
   end
 
   it "mixing nodes with and without options[:patch_plan]" do
+    my_block_activity = Class.new(Trailblazer::Activity::Path) do
+      step :c
+      include T.def_steps(:c)
+    end
 
+    my_wrap_node = Trailblazer::Circuit.Builder(
+      [:block_activity, my_block_activity, Trailblazer::Circuit::Processor], # another topology.
+      [:translate_signal, T.def_task(:translate_signal)]
+      # NOTE: we're *not* providing a :patch_plan here.
+    )
+
+    my_activity = Class.new(Trailblazer::Activity::Path) do
+      step node_for_call_task: my_wrap_node, id: :MyWrap
+    end
+
+    patched_topology = Trailblazer::Activity::DSL::Feature::Patch.(
+      my_activity,
+      [
+        :MyWrap,
+        :block_activity,
+      ],
+    ) do |*|
+      step T.def_steps(:b).method(:b), before: :c
+    end
+
+    assert_run patched_topology, seq: [:b, :c, :translate_signal], terminus: :success
   end
 
   it "retains wirings in patched activity" do

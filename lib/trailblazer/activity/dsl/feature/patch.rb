@@ -8,9 +8,11 @@ module Trailblazer
             def call(hop)
               return [] if hop == [] # DISCUSS: this is the "final" query to eg Wrap.
 
+              # DISCUSS: if we want, say, Wrap() to recompute, and then #step to recalculate wirings, this could be done here.
+              #          we would not use the mini NORMALIZER then, but the real Normalizer::Step.
               plan = [
-                Circuit::Node::Patch::Option[hop, Strategy.new(Strategy::PATCH_TOPOLOGY_CIRCUIT)],
-                Circuit::Node::Patch::Option[:"task_wrap.call_task", Circuit::Node::Patch::Strategy],
+                Circuit::Node::Patch::Option[hop, Strategy.new(Strategy::PATCH_TOPOLOGY_CIRCUIT)],    # Replace "Wrap" tW using a mini Patch::NORMALIZER.
+                Circuit::Node::Patch::Option[:"task_wrap.call_task", Circuit::Node::Patch::Strategy], # Replace {task_wrap.call_task} using Adds.
               ]
 
               return plan, [hop, :"task_wrap.call_task"]
@@ -28,7 +30,7 @@ module Trailblazer
               node_for_topology,
               patch_plan,
               adds: block,
-              strategy: Strategy.new,
+              # strategy: Strategy.new, # let the :strategy get defaulted by Circuit:::Patch, since a Topology always has its {:patch_plan}.
               strategy_for_leaf: Strategy.new(block)
             )
             .task # we're getting back a Node.
@@ -48,9 +50,8 @@ module Trailblazer
                 plan, hop = patch_plan.(hop)
               else
                 # raise hop.inspect
-                plan = hop
+                plan = hop # DISCUSS: should we also provide a Plan hop here? Currently, it's computed in Circuit:::Patch.
               end
-              # puts "@@@@@ #{hop.inspect}"
 
               node = Circuit::Node::Introspect.find_path(node, hop) if hop  # TODO: {find_path} could return same node when hop==nil?
 
@@ -66,6 +67,8 @@ module Trailblazer
               super
             end
 
+            # The DSL:::Patch::Strategy always subclasses the "current" topology,
+            # then applies the changes.
             def call(original_topology, node_for_patched_child, hop_to_child)
               id_for_patched_child, _ = hop_to_child
 
@@ -84,12 +87,15 @@ module Trailblazer
             end
 
             NORMALIZER = Circuit::Builder.Circuit(
-              [:bla___FIXME, method(:update_sequence_row)],
+              [:update_sequence_row, method(:update_sequence_row)],
               # [:build_sequence_row, Normalizer.method(:build_sequence_row)],
               [:compile_adds_for_sequence, Normalizer.method(:compile_adds_for_sequence)],
             )
 
             # DISCUSS: we might rearrange how things like macros get patched by allowing the patch to re-run the macro.
+            # Replace the computed {node} in our circuit, but bypass all computations (eg {:wirings}) by
+            # using a minimal normalizer. This, however, results in sequence and circuit being
+            # cleanly updated.
             PATCH_TOPOLOGY_CIRCUIT = ->(id, node) do
               step node: node, id: id, replace: id, normalizer: NORMALIZER
             end
