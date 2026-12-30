@@ -147,16 +147,6 @@ class SubprocessTest < Minitest::Spec
         include T.def_steps(:c)
       end
 
-
-      our_controller = Class.new(Trailblazer::Activity::Path) do
-        step :b
-        step Subprocess(
-          my_controller
-        ), id: :my_controller
-
-        include T.def_steps(:b)
-      end
-
       our_controller = Class.new(Trailblazer::Activity::Path) do
         step :b
         step Subprocess(
