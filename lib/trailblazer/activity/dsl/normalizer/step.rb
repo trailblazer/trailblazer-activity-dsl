@@ -109,7 +109,6 @@ module Trailblazer
           return ctx.merge(id: id.nil? ? task : id), flow_options
         end
 
-        # DISCUSS: should we use proper {:connections} hashes here? it seems to work like that.
         Step = Circuit::Builder.Circuit(
           [:merge_macro_options, method(:merge_macro_options)],
           [:merge_default_options, method(:merge_default_options)],
