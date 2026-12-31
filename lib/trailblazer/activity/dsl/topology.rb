@@ -14,8 +14,8 @@ module Trailblazer
         setting :circuit
         setting :outputs
         setting :helpers_module # Contains all macros like Subprocess(, Output() etc.
-
         setting :options_for_node
+        config.options_for_node = {}
 
         extend DSL # {#forward_to_builder!}
         extend DSL::Step # #step
@@ -41,8 +41,6 @@ module Trailblazer
           # DISCUSS: and not sure if this must be stored somewhere as we don't really need a hardcoded node? not even in OP.
           def to_node
             keyword_options = config.options_for_node
-            # options = {}
-            # options.merge!(patch_plan: Feature::Patch::Plan.new) # DISCUSS: where to add features?
 
             Circuit::Node[self, Circuit::Processor, **keyword_options]
           end
