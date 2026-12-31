@@ -6,7 +6,7 @@ module Trailblazer
         module Patch
           class Plan
             def call(hop)
-              return [] if hop == [] # DISCUSS: this is the "final" query to eg Wrap.
+              return [], [], [] if hop == [] # DISCUSS: this is the "final" query to eg Wrap.
 
               # DISCUSS: if we want, say, Wrap() to recompute, and then #step to recalculate wirings, this could be done here.
               #          we would not use the mini NORMALIZER then, but the real Normalizer::Step.
@@ -15,7 +15,7 @@ module Trailblazer
                 Circuit::Node::Patch::Option[:"task_wrap.call_task", Circuit::Node::Patch::Strategy], # Replace {task_wrap.call_task} using Adds.
               ]
 
-              return plan, [hop, :"task_wrap.call_task"]
+              return plan, [hop, :"task_wrap.call_task"], []
             end
           end
 
@@ -43,21 +43,27 @@ module Trailblazer
           #   patch::Option[:block_activity, patch::Strategy], # replace block activity in pipe using Circuit:::Patch.
           # ]
           def self.compute_patch_plan(node, user_path)
-            path = [*user_path, []]
+            hops = user_path
+            hops << []
 
-            path.flat_map do |hop|
+            plan = []
+
+            begin
+              hop, *hops = hops
               if patch_plan = node.options[:patch_plan]
-                plan, hop = patch_plan.(hop)
+                plan_for_hop, hop, hop_todo = patch_plan.(hop)
+
+                hops = hop_todo + hops
               else
-                # raise hop.inspect
-                plan = hop # DISCUSS: should we also provide a Plan hop here? Currently, it's computed in Circuit:::Patch.
+                plan_for_hop = hop # DISCUSS: should we also provide a Plan hop here? Currently, it's computed in Circuit:::Patch.
               end
 
-              node = Circuit::Node::Introspect.find_path(node, hop) if hop  # TODO: {find_path} could return same node when hop==nil?
+              node = Circuit::Node::Introspect.find_path(node, hop) if hop.any?  # TODO: {find_path} could return same node when hop==nil?
 
-              plan
-            end
-            .compact
+              plan << plan_for_hop
+            end while hops.any?
+
+            plan = plan.flatten
           end
 
           class Strategy < Struct.new(:block)

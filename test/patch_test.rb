@@ -143,7 +143,11 @@ class PatchTest < Minitest::Spec
   # │                         b ─┤       │   │     ▶ End.success ▶ End.failure
 
   let(:my_patch_plan_for_wrap) {
-    ->(*) { [Trailblazer::Circuit::Node::Patch::Option[:block_activity, Trailblazer::Circuit::Node::Patch::Strategy], [:block_activity]] }
+    ->(hop) {
+      return [Trailblazer::Circuit::Node::Patch::Option[:block_activity, Trailblazer::Circuit::Node::Patch::Strategy]],
+        [:block_activity],
+        Array(hop) # FIXME: always make it array.
+    }
   }
 
   it "DSL:::Patch compiles hops by querying topologys (or whatever has an options[:patch_plan]) on the way" do
@@ -204,10 +208,10 @@ class PatchTest < Minitest::Spec
       step node_for_call_task: my_wrap_node, id: :Wrap
       include T.def_steps(:a)
     end
-# raise "remove [] or add it automatically"
+
     patched_topology = Trailblazer::Activity::DSL::Feature::Patch.(
       my_activity,
-      [:Wrap, [], :inner_wrap], # => Wrap, task_wrap.call_task, block_activity
+      [:Wrap, :inner_wrap], # => Wrap, task_wrap.call_task, block_activity
     ) do |*|
       step T.def_steps(:pre_check).method(:pre_check), before: :b
     end
@@ -236,7 +240,7 @@ class PatchTest < Minitest::Spec
       my_activity,
       [
         :MyWrap,
-        :block_activity,
+        [:block_activity],
       ],
     ) do |*|
       step T.def_steps(:b).method(:b), before: :c
