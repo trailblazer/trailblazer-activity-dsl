@@ -44,12 +44,13 @@ module Trailblazer
           # ]
           def self.compute_patch_plan(node, user_path)
             hops = user_path
-            hops << []
+            hops += [[]] # a last, empty path is important so the last node gets queried, too.
 
             plan = []
 
             begin
               hop, *hops = hops
+
               if patch_plan = node.options[:patch_plan]
                 plan_for_hop, hop, hop_todo = patch_plan.(hop)
 

@@ -240,7 +240,8 @@ class PatchTest < Minitest::Spec
       my_activity,
       [
         :MyWrap,
-        [:block_activity],
+        [:block_activity], # FIXME: always translate to Array(hop).
+        # :block_activity,
       ],
     ) do |*|
       step T.def_steps(:b).method(:b), before: :c
